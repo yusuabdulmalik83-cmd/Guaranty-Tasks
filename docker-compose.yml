@@ -1,0 +1,97 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: guaranty
+      POSTGRES_PASSWORD: guaranty
+      POSTGRES_DB: guaranty_tasks
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guaranty"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: postgres://guaranty:guaranty@db:5432/guaranty_tasks
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    command: >
+      sh -c "python manage.py migrate &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+
+  celery_worker:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: postgres://guaranty:guaranty@db:5432/guaranty_tasks
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - backend
+    volumes:
+      - ./backend:/app
+    command: celery -A config worker -l info
+    # The backend image's Dockerfile HEALTHCHECK checks port 8000, which
+    # nothing in this container listens on (it runs a Celery worker, not
+    # gunicorn) — overridden with an actual Celery liveness check.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  celery_beat:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: postgres://guaranty:guaranty@db:5432/guaranty_tasks
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - backend
+    volumes:
+      - ./backend:/app
+    command: celery -A config beat -l info
+    # Same issue as celery_worker — beat has no simple built-in liveness
+    # probe, so the inherited HTTP healthcheck is disabled outright.
+    healthcheck:
+      disable: true
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev -- --host
+
+volumes:
+  pgdata:

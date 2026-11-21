@@ -1,0 +1,43 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+.env.backup
+
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Django
+staticfiles/
+media/
+
+# Frontend
+node_modules/
+dist/
+build/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+
+# Redis data and accidental binary files
+*.rdb
+/backend/ll rust clang make pkg-config libffi openssl -y
+/backend/tall postgresql -y
+
+# Frontend TypeScript build cache
+*.tsbuildinfo
+
+# Generated Vite TypeScript build files
+/frontend/vite.config.d.ts
+/frontend/vite.config.js
+/frontend/vite.config.d.ts

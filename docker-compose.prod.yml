@@ -1,0 +1,132 @@
+# Production topology. Differences from the dev docker-compose.yml:
+#   - backend/celery services run config.settings.prod (fails fast if any
+#     production guard — secrets, USE_S3, a real payment/email provider —
+#     isn't satisfied; see config/settings/prod.py)
+#   - only the `backend` service sets RUN_MIGRATIONS=true, so migrations/
+#     collectstatic run exactly once per deploy, not once per container
+#   - frontend is the compiled, nginx-served build (Dockerfile.prod), not
+#     the Vite dev server
+#   - no source-code bind mounts — the image is the deployable artifact
+#   - every service has a restart policy and a healthcheck
+#
+# Usage:
+#   cp backend/.env.example backend/.env   # then fill in REAL production values
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# This file assumes a reverse proxy / load balancer in front of it
+# terminates TLS and forwards to the frontend (port 80) and backend (port
+# 8000) as needed — see the "Deployment Runbook" section of README.md for
+# the pieces this compose file deliberately does not include (TLS
+# termination, DNS, backups, monitoring).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-guaranty}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-guaranty_tasks}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-guaranty}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      RUN_MIGRATIONS: "true"
+      # Deliberately override whatever DATABASE_URL/REDIS_URL are set to in
+      # backend/.env: inside this compose network, the database and Redis
+      # are only reachable at their service names ("db"/"redis"), never at
+      # "localhost" — a very easy mistake if backend/.env was filled in by
+      # copying values meant for bare-metal/non-Docker use. Set your real
+      # Postgres credentials in POSTGRES_USER/PASSWORD/DB (root .env) and
+      # they're threaded through here automatically.
+      DATABASE_URL: postgres://${POSTGRES_USER:-guaranty}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/${POSTGRES_DB:-guaranty_tasks}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - media:/app/media
+      - static:/app/staticfiles
+    ports:
+      - "8000:8000"
+
+  celery_worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DATABASE_URL: postgres://${POSTGRES_USER:-guaranty}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/${POSTGRES_DB:-guaranty_tasks}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - backend
+    command: celery -A config worker -l info --concurrency=4
+    # The backend image's Dockerfile HEALTHCHECK checks
+    # http://localhost:8000/health/ — nothing in this container listens on
+    # port 8000 (it runs a Celery worker, not gunicorn), so that inherited
+    # check would fail forever and report this container "unhealthy" even
+    # when it's working correctly. Overridden with an actual Celery liveness
+    # check instead.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  celery_beat:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DATABASE_URL: postgres://${POSTGRES_USER:-guaranty}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/${POSTGRES_DB:-guaranty_tasks}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - backend
+    command: celery -A config beat -l info
+    # Same issue as celery_worker above — beat has no simple built-in
+    # liveness probe the way a worker does (`inspect ping` targets workers,
+    # not the scheduler process), so the inherited HTTP healthcheck is
+    # disabled outright rather than left silently wrong.
+    healthcheck:
+      disable: true
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_API_URL: ${VITE_API_URL:?VITE_API_URL must be set (e.g. https://api.example.com/api/v1)}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  pgdata:
+  media:
+  static:
