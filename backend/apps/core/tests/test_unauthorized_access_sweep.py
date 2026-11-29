@@ -1,3 +1,4 @@
+from unittest.mock import patch
 """
 A data-driven sweep rather than one test per endpoint. The value here
 isn't in any single assertion (each of these is basically already implied
@@ -68,5 +69,8 @@ def test_admin_endpoint_rejects_authenticated_non_admin(path):
 @pytest.mark.django_db
 @pytest.mark.parametrize("path", PUBLIC_ENDPOINTS)
 def test_public_endpoint_does_not_require_authentication(path):
-    response = APIClient().get(path)
+    # The health endpoint checks Redis; mock it so this test checks public
+    # access rather than depending on a locally running Redis service.
+    with patch("apps.core.views._check_redis", return_value=True):
+        response = APIClient().get(path)
     assert response.status_code == 200, f"{path} should not require authentication"

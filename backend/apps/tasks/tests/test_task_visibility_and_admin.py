@@ -104,4 +104,4 @@ def test_admin_task_creation_rejects_external_api_verification():
         format="json",
     )
     assert response.status_code == 400
-    assert "verification_method" in response.data
+    assert "verification_method" in response.data["error"]["message"]

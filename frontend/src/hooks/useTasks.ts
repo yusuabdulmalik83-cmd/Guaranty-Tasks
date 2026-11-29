@@ -50,3 +50,16 @@ export function useSubmitProof() {
     },
   });
 }
+
+export function useCompleteTask() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (submissionId: string) =>
+      api.post<Submission>(`/submissions/${submissionId}/complete/`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["my-submissions"] });
+      queryClient.invalidateQueries({ queryKey: ["wallet"] });
+    },
+  });
+}

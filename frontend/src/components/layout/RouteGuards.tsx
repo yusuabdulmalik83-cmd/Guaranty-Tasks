@@ -31,6 +31,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
  */
 export function AdminRoute({ children }: { children: ReactNode }) {
   const { user, isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -39,7 +40,9 @@ export function AdminRoute({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
   if (!user?.admin_role) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }

@@ -4,9 +4,11 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core.testing import auth_client, make_active_user, make_admin_user
+from apps.users.models import AdminRole
 from apps.submissions.exceptions import (
     DailyLimitReachedError,
     MaxCompletionsReachedError,
+    ProofNotAllowedForInstantCompletionError,
     ProofRequiredError,
     SubmissionAlreadyExistsError,
 )
@@ -131,7 +133,7 @@ def test_approve_fires_submission_approved_signal():
 def test_reject_requires_reason_via_api():
     task = _make_task()
     user = make_active_user()
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.MODERATOR)
     submission = SubmissionService.start_task(user=user, task_id=task.id)
     SubmissionService.submit_proof(user=user, submission_id=submission.id, proof_text="done")
 
@@ -144,7 +146,7 @@ def test_reject_requires_reason_via_api():
 def test_reject_via_api_sets_reason_and_status():
     task = _make_task()
     user = make_active_user()
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.MODERATOR)
     submission = SubmissionService.start_task(user=user, task_id=task.id)
     SubmissionService.submit_proof(user=user, submission_id=submission.id, proof_text="done")
 
@@ -191,3 +193,52 @@ def test_user_can_only_see_own_submissions():
     response = client.get("/api/v1/submissions/")
     assert response.status_code == 200
     assert response.data["count"] == 0
+
+@pytest.mark.django_db
+def test_proofless_task_can_be_completed_via_api():
+    task = _make_task(proof_required=False)
+    user = make_active_user()
+    submission = SubmissionService.start_task(user=user, task_id=task.id)
+
+    client = auth_client(APIClient(), user)
+    response = client.post(
+        f"/api/v1/submissions/{submission.id}/complete/"
+    )
+
+    assert response.status_code == 200
+    assert response.data["status"] == SubmissionStatus.APPROVED
+    assert response.data["submitted_at"] is not None
+    assert response.data["reviewed_at"] is not None
+
+
+@pytest.mark.django_db
+def test_task_requiring_proof_cannot_be_completed_instantly():
+    task = _make_task(proof_required=True)
+    user = make_active_user()
+    submission = SubmissionService.start_task(user=user, task_id=task.id)
+
+    with pytest.raises(ProofNotAllowedForInstantCompletionError):
+        SubmissionService.complete_without_proof(
+            user=user,
+            submission_id=submission.id,
+        )
+
+    submission.refresh_from_db()
+    assert submission.status == SubmissionStatus.STARTED
+
+
+@pytest.mark.django_db
+def test_user_cannot_instantly_complete_another_users_submission():
+    task = _make_task(proof_required=False)
+    owner = make_active_user("owner@example.com")
+    other = make_active_user("other@example.com")
+    submission = SubmissionService.start_task(user=owner, task_id=task.id)
+
+    client = auth_client(APIClient(), other)
+    response = client.post(
+        f"/api/v1/submissions/{submission.id}/complete/"
+    )
+
+    assert response.status_code == 404
+    submission.refresh_from_db()
+    assert submission.status == SubmissionStatus.STARTED

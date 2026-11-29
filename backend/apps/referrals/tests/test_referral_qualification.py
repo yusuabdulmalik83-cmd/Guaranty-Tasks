@@ -4,6 +4,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core.testing import auth_client, make_active_user, make_admin_user
+from apps.users.models import AdminRole
 from apps.referrals.exceptions import ReferralAlreadyRewardedError, SelfReferralError
 from apps.referrals.models import Referral, ReferralStatus
 from apps.referrals.services import ReferralService
@@ -136,7 +137,7 @@ def test_admin_can_block_a_pending_referral():
     referrer = make_active_user("referrer@example.com")
     referred = make_active_user("referred@example.com", referred_by=referrer)
     referral = Referral.objects.create(referrer=referrer, referred_user=referred, status=ReferralStatus.PENDING)
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.MODERATOR)
 
     client = auth_client(APIClient(), admin)
     response = client.post(

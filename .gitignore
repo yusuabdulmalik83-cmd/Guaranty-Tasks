@@ -4,12 +4,20 @@
 !.env.example
 .env.backup
 
+# Secret keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
 # Python
 __pycache__/
 *.py[cod]
 *.sqlite3
 .pytest_cache/
 .mypy_cache/
+.coverage
+htmlcov/
 
 # Virtual environments
 .venv/
@@ -29,15 +37,17 @@ build/
 .idea/
 .DS_Store
 
-# Redis data and accidental binary files
+# Redis and binary files
 *.rdb
-/backend/ll rust clang make pkg-config libffi openssl -y
-/backend/tall postgresql -y
+core
 
-# Frontend TypeScript build cache
+# TypeScript and Vite
 *.tsbuildinfo
-
-# Generated Vite TypeScript build files
 /frontend/vite.config.d.ts
 /frontend/vite.config.js
-/frontend/vite.config.d.ts
+
+# Backup files
+*.bak
+*.save
+*.backup
+*.before-*

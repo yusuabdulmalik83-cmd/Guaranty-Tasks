@@ -10,6 +10,7 @@ from .exceptions import (
     DailyLimitReachedError,
     MaxCompletionsReachedError,
     ProofAlreadySubmittedError,
+    ProofNotAllowedForInstantCompletionError,
     ProofRequiredError,
     SubmissionAlreadyExistsError,
     SubmissionNotFoundError,
@@ -114,6 +115,43 @@ class SubmissionService:
             ]
         )
         logger.info("Proof submitted [submission_id=%s]", submission.id)
+        return submission
+
+    @classmethod
+    @transaction.atomic
+    def complete_without_proof(cls, *, user, submission_id) -> TaskSubmission:
+        submission = cls._get_own_submission(
+            user=user,
+            submission_id=submission_id,
+        )
+
+        if submission.status != SubmissionStatus.STARTED:
+            raise ProofAlreadySubmittedError()
+
+        if submission.task.proof_required:
+            raise ProofNotAllowedForInstantCompletionError()
+
+        now = timezone.now()
+        submission.status = SubmissionStatus.APPROVED
+        submission.submitted_at = now
+        submission.reviewed_at = now
+        submission.rejection_reason = ""
+        submission.save(
+            update_fields=[
+                "status",
+                "submitted_at",
+                "reviewed_at",
+                "rejection_reason",
+            ]
+        )
+
+        logger.info(
+            "Proofless task completed [submission_id=%s, user_id=%s]",
+            submission.id,
+            user.id,
+        )
+
+        submission_approved.send(sender=cls, submission=submission)
         return submission
 
     @staticmethod

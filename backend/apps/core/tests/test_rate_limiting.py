@@ -21,6 +21,7 @@ from decimal import Decimal
 import pytest
 from django.core.cache import cache
 from rest_framework.test import APIClient
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.core.testing import make_active_user
 from apps.wallet.models import TransactionType
@@ -36,10 +37,24 @@ def _clear_throttle_cache():
     cache.clear()
 
 
+@pytest.fixture(autouse=True)
+def _restore_throttle_rates():
+    original_rates = ScopedRateThrottle.THROTTLE_RATES.copy()
+    yield
+    ScopedRateThrottle.THROTTLE_RATES = original_rates
+
+
 def _set_throttle_rate(settings, scope: str, rate: str):
     settings.REST_FRAMEWORK = {
         **settings.REST_FRAMEWORK,
-        "DEFAULT_THROTTLE_RATES": {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], scope: rate},
+        "DEFAULT_THROTTLE_RATES": {
+            **settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+            scope: rate,
+        },
+    }
+    ScopedRateThrottle.THROTTLE_RATES = {
+        **ScopedRateThrottle.THROTTLE_RATES,
+        scope: rate,
     }
 
 

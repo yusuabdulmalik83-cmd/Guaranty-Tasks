@@ -8,7 +8,7 @@ from apps.fraud.models import Device, LoginAttempt, SecurityEvent, SecurityEvent
 from apps.fraud.services import FraudService
 from apps.submissions.services import SubmissionService
 from apps.tasks.models import Task, TaskCategory, TaskStatus
-from apps.users.models import User
+from apps.users.models import AdminRole, User
 from apps.wallet.models import TransactionType
 from apps.wallet.services import WalletService
 from apps.withdrawals.services import WithdrawalService
@@ -149,7 +149,7 @@ def test_referral_from_same_ip_as_referrer_is_flagged(_no_real_email_delivery):
 @pytest.mark.django_db
 def test_admin_can_list_and_resolve_security_events():
     user = make_active_user()
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.MODERATOR)
 
     event = FraudService.record_event(user=user, event_type=SecurityEventType.OTHER, points=10, description="test")
 
@@ -176,7 +176,7 @@ def test_non_admin_cannot_access_fraud_endpoints():
 @pytest.mark.django_db
 def test_admin_risk_profile_endpoint():
     user = make_active_user()
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.MODERATOR)
     FraudService.record_event(user=user, event_type=SecurityEventType.OTHER, points=45, description="x")
 
     client = auth_client(APIClient(), admin)

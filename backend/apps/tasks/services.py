@@ -19,4 +19,5 @@ class TaskQueryService:
             Task.objects.filter(status=TaskStatus.ACTIVE)
             .filter(models.Q(starts_at__isnull=True) | models.Q(starts_at__lte=now))
             .filter(models.Q(ends_at__isnull=True) | models.Q(ends_at__gte=now))
+            .order_by("-created_at", "-id")
         )

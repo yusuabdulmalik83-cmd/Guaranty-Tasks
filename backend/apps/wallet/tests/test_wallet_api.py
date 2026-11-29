@@ -4,6 +4,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.core.testing import auth_client, make_active_user, make_admin_user
+from apps.users.models import AdminRole
 from apps.wallet.models import TransactionType, WalletTransaction
 from apps.wallet.services import WalletService
 
@@ -55,7 +56,7 @@ def test_non_admin_cannot_adjust_balances():
 @pytest.mark.django_db
 def test_admin_can_adjust_balance_and_it_is_ledgered():
     target = make_active_user("target@example.com")
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.FINANCE)
     client = auth_client(APIClient(), admin)
 
     response = client.post(
@@ -75,7 +76,7 @@ def test_admin_can_adjust_balance_and_it_is_ledgered():
 @pytest.mark.django_db
 def test_admin_adjustment_cannot_push_balance_negative():
     target = make_active_user("target@example.com")
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.FINANCE)
     client = auth_client(APIClient(), admin)
 
     response = client.post(
@@ -90,7 +91,7 @@ def test_admin_adjustment_cannot_push_balance_negative():
 @pytest.mark.django_db
 def test_admin_adjustment_rejects_zero_amount():
     target = make_active_user("target@example.com")
-    admin = make_admin_user()
+    admin = make_admin_user(role=AdminRole.FINANCE)
     client = auth_client(APIClient(), admin)
 
     response = client.post(

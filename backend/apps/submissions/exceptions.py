@@ -47,3 +47,8 @@ class SubmissionNotPendingError(DomainError):
     default_code = "submission_not_pending"
     default_message = "This submission is not awaiting review."
     default_status_code = 400
+
+class ProofNotAllowedForInstantCompletionError(DomainError):
+    default_code = "proof_required"
+    default_message = "This task requires proof and cannot be completed instantly."
+    default_status_code = 400

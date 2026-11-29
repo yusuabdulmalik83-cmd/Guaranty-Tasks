@@ -7,8 +7,14 @@ import pytest
 def _no_real_email_delivery():
     with patch("apps.accounts.services.send_otp_email") as otp_task, patch(
         "apps.accounts.services.send_password_reset_email"
-    ) as reset_task:
-        yield {"otp": otp_task, "reset": reset_task}
+    ) as reset_task, patch(
+        "apps.notifications.services.send_notification_email"
+    ) as notification_task:
+        yield {
+            "otp": otp_task,
+            "reset": reset_task,
+            "notification": notification_task,
+        }
 
 
 def issued_otp_code(mock_bundle) -> str:

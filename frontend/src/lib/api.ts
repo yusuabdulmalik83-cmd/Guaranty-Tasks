@@ -19,16 +19,35 @@ export const tokenStorage = {
   },
 };
 
+function extractErrorMessages(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(extractErrorMessages);
+  if (value && typeof value === "object") {
+    return Object.values(value as Record<string, unknown>).flatMap(extractErrorMessages);
+  }
+  return [];
+}
+
 export class ApiError extends Error {
   status: number;
   code?: string;
   body: ApiErrorBody;
 
   constructor(status: number, body: ApiErrorBody) {
+    const fieldMessages = Object.entries(body)
+      .filter(([key]) => key !== "error" && key !== "detail")
+      .flatMap(([, value]) => extractErrorMessages(value));
+
     const message =
       typeof body.error?.message === "string"
         ? body.error.message
-        : body.detail || "Something went wrong. Please try again.";
+        : body.detail ||
+          (body.error?.message
+            ? extractErrorMessages(body.error.message).join(" ")
+            : "") ||
+          fieldMessages.join(" ") ||
+          "Something went wrong. Please try again.";
+
     super(message);
     this.status = status;
     this.code = body.error?.code;

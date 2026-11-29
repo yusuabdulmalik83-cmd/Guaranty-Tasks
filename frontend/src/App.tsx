@@ -20,6 +20,7 @@ import { AdminTasksPage } from "@/pages/admin/AdminTasksPage";
 import { AdminSubmissionsPage } from "@/pages/admin/AdminSubmissionsPage";
 import { AdminWalletPage } from "@/pages/admin/AdminWalletPage";
 import { AdminWithdrawalsPage } from "@/pages/admin/AdminWithdrawalsPage";
+import { AdminTreasuryPage } from "@/pages/admin/AdminTreasuryPage";
 import { AdminReferralsPage } from "@/pages/admin/AdminReferralsPage";
 import { AdminFraudPage } from "@/pages/admin/AdminFraudPage";
 import { AdminAuditLogPage } from "@/pages/admin/AdminAuditLogPage";
@@ -67,6 +68,7 @@ export function App() {
         <Route path="/admin/submissions" element={<AdminSubmissionsPage />} />
         <Route path="/admin/wallet" element={<AdminWalletPage />} />
         <Route path="/admin/withdrawals" element={<AdminWithdrawalsPage />} />
+        <Route path="/admin/treasury" element={<AdminTreasuryPage />} />
         <Route path="/admin/referrals" element={<AdminReferralsPage />} />
         <Route path="/admin/fraud" element={<AdminFraudPage />} />
         <Route path="/admin/audit-logs" element={<AdminAuditLogPage />} />

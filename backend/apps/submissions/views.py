@@ -29,6 +29,26 @@ class SubmitProofView(APIView):
         return Response(ser.TaskSubmissionSerializer(submission).data)
 
 
+class CompleteTaskView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsActiveAccount]
+    throttle_scope = "submissions"
+
+    def post(self, request, submission_id):
+        submission = SubmissionService.complete_without_proof(
+            user=request.user,
+            submission_id=submission_id,
+        )
+        AuditService.log(
+            actor=request.user,
+            action="submission.complete_without_proof",
+            target_type="task_submission",
+            target_id=submission.id,
+            metadata={"task_id": str(submission.task_id)},
+            ip_address=getattr(request, "client_ip", None),
+        )
+        return Response(ser.TaskSubmissionSerializer(submission).data)
+
+
 class MySubmissionListView(generics.ListAPIView):
     serializer_class = ser.TaskSubmissionSerializer
     permission_classes = [permissions.IsAuthenticated]
