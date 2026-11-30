@@ -51,3 +51,6 @@ core
 *.save
 *.backup
 *.before-*
+
+# Celery Beat runtime files
+celerybeat-schedule*
