@@ -47,11 +47,10 @@ if not USE_S3:  # noqa: F405
 # without any money actually moving — refuse to start rather than allow that.
 # This check is removed automatically once a real adapter is registered in
 # apps.payments.adapters.get_payment_adapter() and PAYMENT_PROVIDER points at it.
-if PAYMENT_PROVIDER == "development":  # noqa: F405
+if PAYMENT_PROVIDER != "disabled":  # noqa: F405
     raise RuntimeError(
-        "PAYMENT_PROVIDER=development cannot be used in production — it never moves real "
-        "money and would silently fake every withdrawal payout. Implement and register a "
-        "real BasePaymentAdapter subclass in apps.payments.adapters before deploying."
+        "Production currently requires PAYMENT_PROVIDER=disabled. Withdrawals remain "
+        "unavailable until a real, verified payout adapter is integrated."
     )
 
 # --- Email provider guard ---

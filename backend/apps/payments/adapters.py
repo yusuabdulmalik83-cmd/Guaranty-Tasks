@@ -116,10 +116,28 @@ class DevelopmentPaymentAdapter(BasePaymentAdapter):
         }
 
 
+
+class DisabledPaymentAdapter(BasePaymentAdapter):
+    """Production-safe adapter while real Trust Wallet payouts are unavailable."""
+
+    def validate_destination(self, destination_type: str, details: dict) -> None:
+        raise PaymentAdapterError("Withdrawals are temporarily unavailable.")
+
+    def process_payment(self, withdrawal) -> dict:
+        raise PaymentAdapterError("Payout processing is disabled until Trust Wallet is integrated.")
+
+    def check_payment_status(self, provider_transaction_id: str) -> dict:
+        raise PaymentAdapterError("Payment status checks are disabled.")
+
+    def verify_webhook(self, payload: bytes, signature: str) -> dict:
+        raise WebhookVerificationError("Payment webhooks are disabled.")
+
 def get_payment_adapter() -> BasePaymentAdapter:
     provider = settings.PAYMENT_PROVIDER
     if provider == "development":
         return DevelopmentPaymentAdapter()
+    if provider == "disabled":
+        return DisabledPaymentAdapter()
 
     # Real providers go here as their own adapter classes. Raising clearly
     # is preferable to two worse options: silently falling back to the
