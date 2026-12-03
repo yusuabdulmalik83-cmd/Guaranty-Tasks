@@ -84,7 +84,7 @@ async function refreshAccessToken(): Promise<string> {
           throw new ApiError(res.status, await res.json().catch(() => ({})));
         }
         const data = await res.json();
-        tokenStorage.setAccess(data.access);
+        tokenStorage.set(data.access, data.refresh ?? refresh);
         return data.access as string;
       })
       .finally(() => {
@@ -132,6 +132,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export const api = {
   get: <T>(path: string) => apiRequest<T>(path),
   post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "POST", body }),
+  postPublic: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "POST", body, skipAuth: true }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PATCH", body }),
   put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PUT", body }),
   postForm: <T>(path: string, body: FormData) => apiRequest<T>(path, { method: "POST", body, isFormData: true }),

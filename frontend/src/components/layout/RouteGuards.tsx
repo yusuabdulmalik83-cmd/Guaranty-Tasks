@@ -29,7 +29,15 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
  * itself), just the UI-side reflection of it so a non-admin never sees an
  * admin shell they can't use anyway.
  */
-export function AdminRoute({ children }: { children: ReactNode }) {
+export function AdminRoute({
+  children,
+  loginPath = "/login",
+  unauthorizedTo = "/dashboard",
+}: {
+  children: ReactNode;
+  loginPath?: string;
+  unauthorizedTo?: string;
+}) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
@@ -41,9 +49,9 @@ export function AdminRoute({ children }: { children: ReactNode }) {
     );
   }
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return <Navigate to={loginPath} state={{ from: location }} replace />;
   }
-  if (!user?.admin_role) return <Navigate to="/dashboard" replace />;
+  if (!user?.admin_role) return <Navigate to={unauthorizedTo} replace />;
   return <>{children}</>;
 }
 

@@ -54,3 +54,7 @@ core
 
 # Celery Beat runtime files
 celerybeat-schedule*
+
+# Admin frontend build and local backups
+/frontend/dist-admin/
+.otp-upgrade-backup/

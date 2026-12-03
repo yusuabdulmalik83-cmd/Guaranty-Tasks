@@ -1,8 +1,11 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+
 import { useAuth } from "@/hooks/useAuth";
 import { requireRole } from "@/components/layout/RouteGuards";
 import type { AdminRole } from "@/types";
 
+
+const USER_APP_URL = import.meta.env.VITE_USER_APP_URL || "https://guaranty-tasks-frontend.onrender.com";
 interface AdminNavItem {
   to: string;
   label: string;
@@ -158,13 +161,13 @@ export function AdminShell() {
 
           {/* SIDEBAR FOOTER */}
           <div className="mt-5 space-y-2 border-t border-white/[0.07] pt-4">
-            <NavLink
-              to="/dashboard"
+            <a
+              href={`${USER_APP_URL}/dashboard`}
               className="flex items-center gap-3 rounded-xl px-3 py-3 text-[12px] font-semibold text-[#91a198] transition hover:bg-white/[0.05] hover:text-white"
             >
               <span className="text-lg">↖</span>
               Back to application
-            </NavLink>
+            </a>
             <button
               onClick={() => logout()}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[12px] font-bold text-red-400 transition hover:bg-red-500/10"
@@ -265,13 +268,13 @@ export function AdminShell() {
           {visibleItems.map((item) => (
             <AdminNavLink key={item.to} item={item} mobile />
           ))}
-          <NavLink
-            to="/dashboard"
+          <a
+            href={`${USER_APP_URL}/dashboard`}
             className="flex min-w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[10px] font-bold text-[#82948a] transition hover:bg-white/5"
           >
             <span className="text-xl">↖</span>
             <span>Back</span>
-          </NavLink>
+          </a>
           <button
             onClick={() => logout()}
             className="flex min-w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[10px] font-bold text-red-400 transition hover:bg-red-500/10"
