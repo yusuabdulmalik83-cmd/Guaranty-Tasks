@@ -6,7 +6,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.users.models import UserStatus
 
-from .exceptions import AccountNotVerifiedError, AccountSuspendedError
+from .exceptions import AccountSuspendedError
 
 User = get_user_model()
 
@@ -40,15 +40,6 @@ class RegisterSerializer(serializers.Serializer):
         return attrs
 
 
-class VerifyEmailSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    otp = serializers.RegexField(r"^\d{6}$", error_messages={"invalid": "Enter the 6-digit code."})
-
-
-class ResendOTPSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-
-
 class LoginSerializer(TokenObtainPairSerializer):
     """Extends simplejwt's credential check with account-status rules.
 
@@ -64,8 +55,6 @@ class LoginSerializer(TokenObtainPairSerializer):
 
         if self.user.status == UserStatus.SUSPENDED:
             raise AccountSuspendedError()
-        if not self.user.is_email_verified or self.user.status == UserStatus.PENDING_VERIFICATION:
-            raise AccountNotVerifiedError()
 
         data["user"] = {
             "id": str(self.user.id),
@@ -87,26 +76,6 @@ class LogoutSerializer(serializers.Serializer):
             # Logout is idempotent: an already-expired/blacklisted/garbage
             # token still results in "you are logged out", not an error.
             pass
-
-
-class ForgotPasswordSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-
-
-class ResetPasswordSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    code = serializers.RegexField(r"^\d{6}$", error_messages={"invalid": "Enter the 6-digit code."})
-    new_password = serializers.CharField(write_only=True)
-    confirm_new_password = serializers.CharField(write_only=True)
-
-    def validate_new_password(self, value):
-        validate_password(value)
-        return value
-
-    def validate(self, attrs):
-        if attrs["new_password"] != attrs["confirm_new_password"]:
-            raise serializers.ValidationError({"confirm_new_password": "Passwords do not match."})
-        return attrs
 
 
 class ChangePasswordSerializer(serializers.Serializer):

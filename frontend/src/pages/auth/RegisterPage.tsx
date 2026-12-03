@@ -31,7 +31,7 @@ export function RegisterPage() {
         ...values,
         referral_code: values.referral_code || undefined,
       });
-      navigate("/verify-email", { state: { email: values.email } });
+      navigate("/login", { state: { registered: true, email: values.email } });
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Something went wrong.");
     }

@@ -93,16 +93,6 @@ def test_throttle_response_does_not_leak_which_requests_were_valid(settings):
 
 
 @pytest.mark.django_db
-def test_otp_resend_endpoint_throttles(settings):
-    _set_throttle_rate(settings, "otp-resend", "2/min")
-    _set_throttle_rate(settings, "otp", "100/min")  # isolate the scope under test
-    make_active_user()
-    client = APIClient()
-
-    responses = [
-        client.post("/api/v1/auth/resend-otp/", {"email": "someone@example.com"}, format="json") for _ in range(4)
-    ]
-    assert 429 in [r.status_code for r in responses]
 
 
 @pytest.mark.django_db

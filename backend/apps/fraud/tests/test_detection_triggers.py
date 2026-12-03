@@ -56,7 +56,7 @@ def test_second_login_from_same_device_does_not_flag_again():
 
 
 @pytest.mark.django_db
-def test_rapid_account_creation_from_same_ip_is_flagged(settings, _no_real_email_delivery):
+def test_rapid_account_creation_from_same_ip_is_flagged(settings):
     settings.FRAUD_REGISTRATION_VELOCITY_THRESHOLD = 2
     client = APIClient()
 
@@ -119,7 +119,7 @@ def test_suspicious_withdrawal_pattern_is_flagged(settings):
 
 
 @pytest.mark.django_db
-def test_referral_from_same_ip_as_referrer_is_flagged(_no_real_email_delivery):
+def test_referral_from_same_ip_as_referrer_is_flagged():
     referrer = make_active_user("referrer@example.com")
     referrer.registration_ip = "203.0.113.5"
     referrer.save(update_fields=["registration_ip"])

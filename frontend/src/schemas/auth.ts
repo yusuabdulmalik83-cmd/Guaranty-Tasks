@@ -22,30 +22,6 @@ export const registerSchema = z
   });
 export type RegisterFormValues = z.infer<typeof registerSchema>;
 
-export const verifyEmailSchema = z.object({
-  email: z.string().email(),
-  otp: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
-});
-export type VerifyEmailFormValues = z.infer<typeof verifyEmailSchema>;
-
-export const forgotPasswordSchema = z.object({
-  email: z.string().email("Enter a valid email."),
-});
-export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
-
-export const resetPasswordSchema = z
-  .object({
-    email: z.string().email(),
-    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
-    new_password: password,
-    confirm_new_password: z.string(),
-  })
-  .refine((data) => data.new_password === data.confirm_new_password, {
-    message: "Passwords do not match.",
-    path: ["confirm_new_password"],
-  });
-export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
-
 export const changePasswordSchema = z
   .object({
     old_password: z.string().min(1, "Current password is required."),

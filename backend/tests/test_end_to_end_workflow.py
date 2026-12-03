@@ -41,16 +41,10 @@ from apps.wallet.models import TransactionType
 from apps.wallet.services import WalletService
 from apps.withdrawals.models import WithdrawalStatus
 
-from .conftest import issued_otp_code
-
 PASSWORD = "Str0ng-Passw0rd!"
 
 
-def _register_and_verify(client, email, mock_bundle, referral_code=None, full_name="Test User"):
-    """Runs Register → Email OTP → Verify as real API calls, returning the
-    access/refresh tokens from the verify-email response (which logs the
-    user in immediately on success, per Phase 2).
-    """
+def _register_and_login(client, email, referral_code=None, full_name="Test User"):
     payload = {
         "full_name": full_name,
         "email": email,
@@ -60,28 +54,30 @@ def _register_and_verify(client, email, mock_bundle, referral_code=None, full_na
     if referral_code:
         payload["referral_code"] = referral_code
 
-    register_response = client.post("/api/v1/auth/register/", payload, format="json")
-    assert register_response.status_code == 201, register_response.data
+    response = client.post("/api/v1/auth/register/", payload, format="json")
+    assert response.status_code == 201, response.data
 
-    code = issued_otp_code(mock_bundle)
-    verify_response = client.post("/api/v1/auth/verify-email/", {"email": email, "otp": code}, format="json")
-    assert verify_response.status_code == 200, verify_response.data
-    return verify_response.data["access"], verify_response.data["refresh"]
+    response = client.post(
+        "/api/v1/auth/login/",
+        {"email": email, "password": PASSWORD},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+    return response.data["access"], response.data["refresh"]
 
 
 @pytest.mark.django_db
-def test_full_critical_workflow_register_to_paid(_no_real_email_delivery):
-    mock_bundle = _no_real_email_delivery
+def test_full_critical_workflow_register_to_paid():
     referrer_client = APIClient()
     user_client = APIClient()
 
     # --- REGISTER (referrer) -> EMAIL OTP -> VERIFY ---------------------
-    _register_and_verify(referrer_client, "referrer@example.com", mock_bundle, full_name="Referrer Person")
+    _register_and_login(referrer_client, "referrer@example.com", full_name="Referrer Person")
     referrer = User.objects.get(email="referrer@example.com")
 
     # --- REGISTER (main user, referred) -> EMAIL OTP -> VERIFY ----------
-    _register_and_verify(
-        user_client, "worker@example.com", mock_bundle, referral_code=referrer.referral_code, full_name="Worker Person"
+    _register_and_login(
+        user_client, "worker@example.com", referral_code=referrer.referral_code, full_name="Worker Person"
     )
     referral = Referral.objects.get(referred_user__email="worker@example.com")
     assert referral.status == ReferralStatus.PENDING
@@ -199,14 +195,13 @@ def test_full_critical_workflow_register_to_paid(_no_real_email_delivery):
 
 
 @pytest.mark.django_db
-def test_critical_workflow_rejection_path_never_pays_a_reward(_no_real_email_delivery):
+def test_critical_workflow_rejection_path_never_pays_a_reward():
     """The contrasting negative path: a rejected submission must never
     result in a wallet reward, a referral qualification, or (since no
     reward means no funds) any possible withdrawal.
     """
-    mock_bundle = _no_real_email_delivery
     client = APIClient()
-    access, _ = _register_and_verify(client, "solo@example.com", mock_bundle, full_name="Solo Worker")
+    access, _ = _register_and_login(client, "solo@example.com", full_name="Solo Worker")
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
 
     admin = make_admin_user("admin2@example.com", role=AdminRole.ADMIN)

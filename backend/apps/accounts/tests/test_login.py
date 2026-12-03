@@ -37,9 +37,9 @@ def test_login_wrong_password_rejected():
 
 
 @pytest.mark.django_db
-def test_login_unverified_account_rejected(_no_real_email_delivery):
+def test_login_after_registration_succeeds_without_otp():
     client = APIClient()
-    client.post(
+    register_response = client.post(
         "/api/v1/auth/register/",
         {
             "full_name": "Unverified",
@@ -49,11 +49,20 @@ def test_login_unverified_account_rejected(_no_real_email_delivery):
         },
         format="json",
     )
+    assert register_response.status_code == 201
+
+    user = User.objects.get(email="unverified@example.com")
+    assert user.is_email_verified is True
+    assert user.status == UserStatus.ACTIVE
+
     response = client.post(
-        "/api/v1/auth/login/", {"email": "unverified@example.com", "password": VALID_PASSWORD}, format="json"
+        "/api/v1/auth/login/",
+        {"email": "unverified@example.com", "password": VALID_PASSWORD},
+        format="json",
     )
-    assert response.status_code == 403
-    assert response.data["error"]["code"] == "account_not_verified"
+    assert response.status_code == 200
+    assert "access" in response.data
+    assert "refresh" in response.data
 
 
 @pytest.mark.django_db

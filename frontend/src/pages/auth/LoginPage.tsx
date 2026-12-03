@@ -30,10 +30,6 @@ export function LoginPage() {
       const from = (location.state as { from?: Location })?.from?.pathname || "/dashboard";
       navigate(from, { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && err.code === "account_not_verified") {
-        navigate("/verify-email", { state: { email: values.email } });
-        return;
-      }
       setServerError(err instanceof ApiError ? err.message : "Something went wrong.");
     }
   };
@@ -50,11 +46,6 @@ export function LoginPage() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <div className="text-right text-sm">
-          <Link to="/forgot-password" className="text-brand-700 hover:underline">
-            Forgot password?
-          </Link>
-        </div>
         <Button type="submit" isLoading={isSubmitting} className="w-full">
           Log in
         </Button>
